@@ -28,7 +28,7 @@ Document at least 4 concrete flaws caught in AI-generated code or statistical re
 - **Root Cause**: The AI transferred a result from dense object detection (Lin et al., 2017: about 1:1000 imbalance dominated by trivially easy negatives) to a moderately imbalanced (1:3) tabular problem, without checking that the mechanism applies.
 - **Fix Applied**: Added γ = 0 (α-weighted cross-entropy) to the train-CV grid as an ablation. Evaluated the γ = 0 model with the same trees and α. Added a paired bootstrap of the PR-AUC difference. Rewrote the report conclusion: the recommended model is now the calibrated soft-voting ensemble, not the focal model.
 - **Verification**: Best train-CV PR-AUC per γ: 0.805 (γ=0) / 0.805 (γ=1) / 0.804 (γ=2). On the test set, focal vs. γ=0: ΔPR-AUC = +0.001, 95 % CI [−0.006, +0.010], so no significant gain. Focal loss only moves the trade-off (52 vs. 60 false alarms, but 8 vs. 6 missed tsunamis).
-- **Version update**: commit `<hash to fill after commit>` (`src/advanced_tsunami.py`, `report/sections/step3_member2.tex`)
+- **Version update**: commit `3856d1b` (`src/advanced_tsunami.py`, `report/sections/step3_member2.tex`)
 
 ## Flaw 4 — [Author: Benoit (Member 2)] — Overfitting of v0.1 tree models never measured
 - **Location**: `src/random_forest_tsunami.py`, `src/baseline_tsunami.py::evaluate_baseline` (AI-generated v0.1 scripts)
@@ -36,7 +36,7 @@ Document at least 4 concrete flaws caught in AI-generated code or statistical re
 - **Root Cause**: The AI optimised for the reported metric (CV PR-AUC) and treated "good CV" as "no overfitting problem", skipping the train-vs-validation gap.
 - **Fix Applied**: The Step 3 protocol (`src/step3_utils.py::evaluate_model`) reports the train PR-AUC, the OOF CV PR-AUC and their gap for every model. The report discusses it in "Limitations of version 0.1".
 - **Verification**: Gap: Random Forest +0.212 (train 0.995 vs. CV 0.783), HistGradientBoosting +0.185, logistic regression +0.005, focal XGBoost (depth 3, subsampling) +0.111. See `report/results/ensemble_results.csv`.
-- **Version update**: commit `<hash to fill after commit>` (`src/step3_utils.py`)
+- **Version update**: commit `3856d1b` (`src/step3_utils.py`)
 
 ## Flaw 5 — [Author: Member 3 (TBD)]
 - **Location**: *(To be completed by Member 3 — e.g., `src/mmi_regression.py`)*

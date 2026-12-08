@@ -53,7 +53,6 @@
 - [ ] **À finir par Benoit** :
   - Envoyer le prompt contraint de l'itération 2 (déjà rédigé dans `PROMPT_LOG.md`, entrée 3) et coller le résumé de la réponse.
   - Vérifier chaque référence de `references_member2.bib` sur Google Scholar.
-  - Committer, puis reporter le hash du commit dans `AI_AUDIT.md` (Flaws 3 et 4).
   - Préparer l'oral : dérivée de la Focal Loss, rôle de γ/α, pourquoi un paired bootstrap, pourquoi Platt plutôt qu'isotonic, lecture d'un waterfall SHAP.
 - [x] **Gouvernance IA (`ai_governance/`)** :
   - Rédiger **1 à 2 entrées** dans `PROMPT_LOG.md` (modèle hors-cours / Focal Loss / SHAP).
