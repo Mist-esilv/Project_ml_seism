@@ -26,27 +26,39 @@
   - Rédiger **2 entrées** dans `PROMPT_LOG.md` (ex. définition de la frontière anti-leakage + choix du split temporel et des métriques PR-AUC/F2).
   - Rédiger **2 erreurs corrigées** dans `AI_AUDIT.md` (ex. colinéarité de `1.5 * Mag` & `Longitude` brute ±180°, `SVC(probability=True)` déprécié, seuil par défaut `0.5`).
 - [ ] **Rapport (EN / LaTeX)** : rédiger les sections *Dataset & EDA*, *Preprocessing & Leakage Guardrails*, *Baseline & AutoML v0.1 Results*.
+- [ ] **[Ajout] Risques, failure modes & plan priorisé (Step 2, point 5)** : paragraphe explicite dans le rapport (risques : covariate shift temporel, qualité du catalogue avant 1970, seuil instable, fausses alertes).
+- [ ] **[Ajout] CV temporelle** : comparer `StratifiedKFold(shuffle=True)` à `TimeSeriesSplit` sur le train (< 2012) ou justifier le choix par écrit. Question quasi certaine à l'oral.
+- [ ] **[Ajout] Reproductibilité** : `README.md` avec l'ordre d'exécution des scripts ; inclure `Data/` dans le zip (les scripts le lisent) ; déplacer `filter_earthquakes.py` / `read_earthquakes.py` dans `src/` (ou les exclure) ; ne pas mettre `plan.md` ni `project_recap.txt` dans le zip.
+- [ ] *Note* : `HistGradientBoosting` et l'évaluation commune avec IC 95 % existent déjà dans `src/ensemble_tsunami.py` / `src/step3_utils.py` (Membre 2) : `compare_models.py` peut les réutiliser au lieu de les recoder.
 
 ---
 
-### Membre 2 — [Prénom 2] : *Step 3 — Ensemble Learning, Modèle Hors-Cours & Interprétabilité*
-**Fichiers détenus** : `src/ensemble_tsunami.py`, `src/advanced_tsunami.py`, `src/explainability_tsunami.py` (à créer)
+### Membre 2 — [Benoit] : *Step 3 — Ensemble Learning, Modèle Hors-Cours & Interprétabilité*
+**Fichiers détenus** : `src/step3_utils.py`, `src/ensemble_tsunami.py`, `src/advanced_tsunami.py`, `src/explainability_tsunami.py`, `report/sections/step3_member2.tex`, `report/sections/references_member2.bib`
+**Ordre d'exécution** : `ensemble_tsunami.py` → `advanced_tsunami.py` → `explainability_tsunami.py` (environ 7 min au total) ; résultats dans `report/results/` et `report/figures/`.
 
-- [ ] **Ensemble Learning (Step 3)** — `src/ensemble_tsunami.py` :
+- [x] **Ensemble Learning (Step 3)** — `src/ensemble_tsunami.py` :
   - Combiner les meilleurs modèles v0.1 (`LogisticRegression` + `RandomForest` + `SVM` + `GradientBoosting`) via **Soft Voting** et **StackingClassifier**.
   - Appliquer la calibration (`CalibratedClassifierCV`) et optimiser le seuil F2 uniquement sur la CV du train.
-- [ ] **Algorithme hors-cours + Article scientifique (Step 3 obligatoire)** — `src/advanced_tsunami.py` :
+- [x] **Algorithme hors-cours + Article scientifique (Step 3 obligatoire)** — `src/advanced_tsunami.py` :
   - Choisir et implémenter **1 modèle hors-cours** appuyé sur un article (Google Scholar), au choix :
     - *Option 1 (recommandée)* : **XGBoost / LightGBM avec Focal Loss** (Lin et al., ICCV 2017, *Focal Loss for Dense Object Detection*) — très justifié pour le déséquilibre 75/25 et le coût des Faux Négatifs.
     - *Option 2* : **TabNet** (Arik & Pfister, AAAI 2021) ou **MLP PyTorch avec encodage sphérique**.
   - Comparer rigoureusement ses scores (CV + Test `>= 2012` + IC 95 %) à la baseline et à la v0.1.
-- [ ] **Interprétabilité & Analyse des échecs** — `src/explainability_tsunami.py` :
+- [x] **Interprétabilité & Analyse des échecs** — `src/explainability_tsunami.py` :
   - Calculer les **SHAP values** (summary plot + force/waterfall plot sauvegardés dans `report/figures/`).
   - Lister et analyser physiquement les **Faux Négatifs** (les 3–4 tsunamis ratés sur `>= 2012` : lieu, magnitude, profondeur, pourquoi le modèle les a manqués).
-- [ ] **Gouvernance IA (`ai_governance/`)** :
+    → *Fait : 8 tsunamis ratés par au moins un modèle (3 à 8 selon le modèle), dont 6 avec un épicentre côtier classé « terre » et 1 séisme profond (Fiji 2018, 563 km).*
+- [x] **[Ajout] Limites de la v0.1 (Step 3, point 1)** + **diagnostic d'overfitting** (écart PR-AUC train − CV pour chaque modèle) : dans `step3_member2.tex`.
+- [ ] **À finir par Benoit** :
+  - Envoyer le prompt contraint de l'itération 2 (déjà rédigé dans `PROMPT_LOG.md`, entrée M2-1) et coller le résumé de la réponse.
+  - Vérifier chaque référence de `references_member2.bib` sur Google Scholar.
+  - Committer, puis reporter le hash du commit dans `AI_AUDIT.md` (Flaws M2-1 et M2-2).
+  - Préparer l'oral : dérivée de la Focal Loss, rôle de γ/α, pourquoi un paired bootstrap, pourquoi Platt plutôt qu'isotonic, lecture d'un waterfall SHAP.
+- [x] **Gouvernance IA (`ai_governance/`)** :
   - Rédiger **1 à 2 entrées** dans `PROMPT_LOG.md` (modèle hors-cours / Focal Loss / SHAP).
   - Rédiger **1 à 2 erreurs corrigées** dans `AI_AUDIT.md` (ex. leakage lors du tuning du Stacking, ou mauvaise interprétation SHAP / hyperparamètres).
-- [ ] **Rapport (EN / LaTeX)** : rédiger les sections *Ensemble Learning*, *Out-of-Course Model & Scientific Reference*, *Explainability (SHAP) & Error Analysis*.
+- [x] **Rapport (EN / LaTeX)** : rédiger les sections *Ensemble Learning*, *Out-of-Course Model & Scientific Reference*, *Explainability (SHAP) & Error Analysis*.
 
 ---
 
@@ -65,6 +77,10 @@
 - [ ] **Rapport scientifique en anglais (LaTeX)** — `report/Report_Group_XX.pdf` :
   - Monter le template LaTeX (+1 à +2 pts bonus) et intégrer les sections de chacun.
   - Rédiger : *Business Case & Scope*, *Problem Formalization*, *Volet 2 (`MMI Int`) / Spatial Robustness*, *Discussion, Limitations & Conclusion*, *References*.
+  - Inclure la section de Benoit : `\input{sections/step3_member2}` + `references_member2.bib` (packages `booktabs`, `graphicx`, `amsmath`).
+- [ ] **[Ajout] Benchmark état de l'art (Step 2, point 4)** : 2–3 travaux publiés sur la prédiction de tsunami ou l'alerte précoce, avec leurs performances, comparés à nos scores. Uniquement des références **vérifiées** (une référence inventée compte comme faute majeure).
+- [ ] **[Ajout] Overfitting du Volet 2** : reporter RMSE train vs CV pour chaque régresseur (même logique que l'écart train − CV du Step 3).
+- [ ] **[Ajout] `CONTRIBUTIONS.md`** : le fichier actuel décrit 4 membres « TBD » avec d'autres modules. Le réécrire pour 3 membres, avec une phrase expliquant la répartition à 3 alors que les consignes prévoient 4 modules.
 
 ---
 
@@ -76,6 +92,9 @@
   - `CONTRIBUTIONS.md` rempli (3 membres, 3 modules clairs).
   - `PROMPT_LOG.md` : **4 à 6 prompts** (au moins 1 par étudiant).
   - `AI_AUDIT.md` : **≥ 4 erreurs substantielles corrigées** (au moins 1 par étudiant).
+- [ ] **[Ajout] PROMPT_LOG** : chaque entrée montre la **version vague puis la version contrainte** du prompt (critère explicite du barème).
+- [ ] **[Ajout] AI_AUDIT** : chaque erreur cite le **commit / diff avant-après** (« show the versions update »).
+- [ ] **[Ajout] Zéro IA non déclarée (−4 pts)** : tout code ou texte substantiel généré par IA (y compris la base v0.1) est tracé dans `PROMPT_LOG.md`.
 - [ ] **Rapport PDF en anglais** : `report/Report_Group_XX.pdf` relu (pas de français, graphiques lisibles, unités/axes vérifiés, intervalles de confiance présents).
 - [ ] **Archive Moodle conforme** (`Group_XX_DS_Project.zip`) :
   ```text

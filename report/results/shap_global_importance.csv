@@ -1,0 +1,9 @@
+feature,mean_abs_shap
+Mag,0.6136744
+is_ocean,0.55501485
+geo_x,0.34425524
+geo_y,0.31551373
+Focal Depth (km),0.18144552
+geo_z,0.11910561
+mag_depth_ratio,0.106758915
+log_depth,0.07579744
