@@ -1,8 +1,7 @@
-# Contributions & Module Ownership
+# Contributions & Module Ownership (Group of 3)
 
-| Member | Assigned Module | Scope & Files |
+| Member | Assigned Module | Scope & Owned Files |
 | :--- | :--- | :--- |
-| Member 1 (TBD) | Module 1 — EDA, Statistical Tests & Temporal Split | Exploratory analysis, Mann-Whitney / normality tests, temporal train/test split (`Year < 2012` vs `>= 2012`) |
-| Member 2 (TBD) | Module 2 — Spatial Feature Engineering & Anti-Leakage Pipeline | 3D spherical coordinates, seismic energy proxy, land/sea features, scikit-learn `Pipeline` |
-| Member 3 (TBD) | Module 3 — Tsunami Prediction (Volet 1) | Baseline, AutoML v0.1, hyperparameter tuning, cost-sensitive threshold optimization (PR-AUC, F2, Recall) |
-| Member 4 (TBD) | Module 4 — Shaking Intensity (Volet 2), Step 3 & Explainability | `MMI Int` regression, Step 3 advanced model (Multi-Task / Focal Loss), probability calibration & SHAP |
+| **Vivien** (Member 1) | Module 1 — Data, EDA, Anti-Leakage Pipeline & AutoML v0.1 | Data filtering (`filter_earthquakes.py`, `read_earthquakes.py`), EDA & statistical tests (`src/eda_tsunami.py`), temporal split & geophysical feature engineering (`src/baseline_tsunami.py`), v0.1 models (`src/random_forest_tsunami.py`, `src/svm_tsunami.py`, `src/compare_models.py`), `requirements.txt` & Git integration |
+| **Member 2 (TBD)** | Module 2 — Step 3: Ensemble Learning, Out-of-Course Model & Explainability | Soft Voting / Stacking (`src/ensemble_tsunami.py`), out-of-course model with scientific reference (`src/advanced_tsunami.py`), SHAP & False Negative error analysis (`src/explainability_tsunami.py`) |
+| **Member 3 (TBD)** | Module 3 — Shaking Intensity (`MMI Int`), Spatial Robustness & Final LaTeX Report | `MMI Int` regression & residual diagnostics (`src/mmi_regression.py`), spatial cross-validation, final English LaTeX report (`report/Report_Group_XX.pdf`) & governance audit |

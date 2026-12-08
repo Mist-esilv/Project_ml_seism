@@ -11,21 +11,22 @@
 ## Répartition en 3 modules (1 propriétaire par étudiant)
 
 ### Membre 1 — Vivien : *Pipeline Anti-Leakage, AutoML v0.1 & Intégration*
-**Fichiers détenus** : `filter_earthquakes.py`, `src/eda_tsunami.py`, `src/baseline_tsunami.py`, `src/random_forest_tsunami.py`, `src/svm_tsunami.py`, `src/compare_models.py` (à créer)
+**Fichiers détenus** : `filter_earthquakes.py`, `src/eda_tsunami.py`, `src/baseline_tsunami.py`, `src/random_forest_tsunami.py`, `src/svm_tsunami.py`, `src/compare_models.py`, `report/sections_member1_vivien.tex`
 
-- [ ] **Compléter AutoML v0.1 (Tsunami)** :
-  - Ajouter `HistGradientBoostingClassifier` (ou `GradientBoostingClassifier`) dans un script dédié ou directement dans `src/compare_models.py`.
-  - Créer `src/compare_models.py` qui compare tous les modèles v0.1 sur le même split temporel et génère dans `report/figures/` :
-    - Courbes **Precision-Recall (PR)** et **ROC** comparatives.
-    - **Courbe de calibration** (reliability diagram).
-    - Tableau récapitulatif avec **intervalles de confiance à 95 %** (bootstrap sur le test `>= 2012`).
+- [x] **Compléter AutoML v0.1 (Tsunami)** :
+  - Ajouté `HistGradientBoostingClassifier` (tuné via GridSearchCV) dans `src/compare_models.py`.
+  - Créé `src/compare_models.py` qui compare tous les modèles v0.1 sur le même split temporel et génère dans `report/figures/` :
+    - Courbes **Precision-Recall (PR)** et **ROC** comparatives (`v01_pr_roc_curves.png`).
+    - **Courbe de calibration** (`v01_calibration_curve.png`).
+    - Tableau récapitulatif `report/v01_model_comparison.csv` avec **intervalles de confiance à 95 %** (bootstrap sur le test `>= 2012`).
 - [ ] **Git & Reproductibilité** :
-  - Fusionner les branches (`vivien/tsunami-baseline-rf` et les branches des coéquipiers) proprement sur `main`.
-  - Mettre à jour `requirements.txt` (versions figées) dès qu'une nouvelle librairie est ajoutée.
-- [ ] **Gouvernance IA (`ai_governance/`)** :
-  - Rédiger **2 entrées** dans `PROMPT_LOG.md` (ex. définition de la frontière anti-leakage + choix du split temporel et des métriques PR-AUC/F2).
-  - Rédiger **2 erreurs corrigées** dans `AI_AUDIT.md` (ex. colinéarité de `1.5 * Mag` & `Longitude` brute ±180°, `SVC(probability=True)` déprécié, seuil par défaut `0.5`).
-- [ ] **Rapport (EN / LaTeX)** : rédiger les sections *Dataset & EDA*, *Preprocessing & Leakage Guardrails*, *Baseline & AutoML v0.1 Results*.
+  - Fusionner les branches (`vivien/tsunami-baseline-rf` et les branches des coéquipiers) proprement sur `main` *(dès que Membres 2 & 3 poussent leurs modules)*.
+  - [x] `requirements.txt` à jour avec versions figées.
+- [x] **Gouvernance IA (`ai_governance/`)** :
+  - Rédigé **2 entrées** dans `PROMPT_LOG.md` (frontière anti-leakage + split temporel/tests statistiques ; feature engineering + AutoML v0.1 + IC 95 % bootstrap).
+  - Rédigé **2 erreurs corrigées** dans `AI_AUDIT.md` (colinéarité `1.5 * Mag` & `Longitude` ±180° + `is_ocean` ; seuil `0.5` + `SVC(probability=True)` déprécié + `requirements.txt`).
+  - Mis à jour `CONTRIBUTIONS.md` pour un groupe de 3.
+- [x] **Rapport (EN / LaTeX)** : rédigé les sections *Dataset & EDA*, *Preprocessing & Leakage Guardrails*, *Baseline & AutoML v0.1 Results* dans `report/sections_member1_vivien.tex`.
 
 ---
 

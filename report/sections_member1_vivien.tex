@@ -1,0 +1,105 @@
+% ==============================================================================
+% Member 1 (Vivien) — LaTeX Sections for Report_Group_XX.tex
+% Sections: Dataset & EDA, Preprocessing & Leakage Guardrails, AutoML v0.1 Results
+% ==============================================================================
+
+\section{Dataset Description and Exploratory Data Analysis}
+
+\subsection{Data Source and Filtering}
+We use the NOAA Significant Earthquake Database (\texttt{Data/earthquakes.csv}), which originally contains 4,424 non-empty seismic records across 38 attributes spanning historical and modern eras. Because pre-instrumental historical records suffer from severe missingness and inaccurate epicenter/depth estimates, we apply a quality filter (\texttt{filter\_earthquakes.py}) retaining only modern instrumental earthquakes from 1950 to 2020 with complete core geophysical measurements (\texttt{Year}, \texttt{Latitude}, \texttt{Longitude}, \texttt{Focal Depth (km)}, \texttt{Mag}), physical validity bounds ($\text{Latitude} \in [-90, 90]$, $\text{Longitude} \in [-180, 180]$, $\text{Depth} \ge 0$, $\text{Mag} > 0$), and columns with at most 85\% missing values. This yields a clean modeling dataset of \textbf{2,344 earthquakes $\times$ 33 columns} (53.0\% row retention).
+
+\subsection{Target Distribution and Statistical Tests}
+For the real-time tsunami early-warning task, we define the binary target $y = \mathbb{I}(\texttt{Tsu} \neq \text{NaN})$, yielding \textbf{581 tsunami-triggering earthquakes (24.8\%)} and \textbf{1,763 non-tsunami earthquakes (75.2\%)}.
+
+To assess the statistical separability of immediate seismic parameters between classes without assuming normality, we first ran Shapiro--Wilk tests (\texttt{src/eda\_tsunami.py}). Normality was strongly rejected for both \texttt{Mag} ($p = 2.92 \times 10^{-9}$ for $y=0$; $p = 1.05 \times 10^{-7}$ for $y=1$) and \texttt{Focal Depth (km)} ($p = 2.88 \times 10^{-61}$; $p = 3.43 \times 10^{-37}$). Consequently, we fell back to non-parametric two-sided Mann--Whitney $U$ tests and a Pearson $\chi^2$ contingency test for epicenter ocean location (\texttt{is\_ocean}):
+\begin{itemize}
+    \item \textbf{Magnitude (\texttt{Mag})}: median $7.10$ ($\text{IQR}=1.00$) for tsunami events vs.\ $5.80$ ($\text{IQR}=1.30$) for non-tsunami events ($U = 171{,}264$, $p = 2.25 \times 10^{-128}$).
+    \item \textbf{Focal Depth (\texttt{Focal Depth (km)})}: median $28.0\text{ km}$ ($\text{IQR}=21.0$) for tsunami events vs.\ $18.0\text{ km}$ ($\text{IQR}=23.0$) for non-tsunami events ($U = 417{,}110.5$, $p = 1.59 \times 10^{-11}$), reflecting offshore subduction-zone megathrusts versus shallower crustal inland quakes.
+    \item \textbf{Oceanic Epicenter (\texttt{is\_ocean})}: 56.8\% of oceanic earthquakes triggered a tsunami (453/798) compared to only 8.3\% of inland earthquakes (128/1,546), yielding $\chi^2 = 661.15$ ($p = 8.42 \times 10^{-146}$).
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\linewidth]{figures/tsunami_world_map.png}
+    \caption{Global spatial distribution of significant earthquakes (1950--2020) colored by tsunami occurrence, highlighting concentration along the Pacific Ring of Fire.}
+    \label{fig:world_map}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{figures/tsunami_feature_distributions.png}
+    \caption{Distributions of magnitude, log focal depth, and tsunami triggering rate across land vs.\ ocean epicenters.}
+    \label{fig:feature_dist}
+\end{figure}
+
+\section{Preprocessing, Feature Engineering, and Leakage Guardrails}
+
+\subsection{Strict Pre-Event Feature Boundary}
+In an operational early-warning setting (within 1--2 minutes of rupture), only instrumental source parameters are available. We therefore restrict raw inputs strictly to \texttt{Latitude}, \texttt{Longitude}, \texttt{Focal Depth (km)}, and \texttt{Mag}. All post-event impact variables (\texttt{MMI Int}, \texttt{Deaths}, \texttt{Injuries}, \texttt{Damage}, \texttt{Houses Destroyed/Damaged}, and all \texttt{Total*} / \texttt{*Description} columns) are excluded prior to modeling to prevent target leakage.
+
+\subsection{Geophysical Feature Engineering}
+Inside a leak-free \texttt{scikit-learn} \texttt{Pipeline} (\texttt{src/baseline\_tsunami.py}), we transform the 4 immediate parameters into 8 physically grounded features:
+\begin{enumerate}
+    \item \textbf{3D Spherical Coordinates} $(\texttt{geo\_x}, \texttt{geo\_y}, \texttt{geo\_z}) = (\cos\phi\cos\lambda, \cos\phi\sin\lambda, \sin\phi)$ replacing raw \texttt{Latitude} ($\phi$) and \texttt{Longitude} ($\lambda$). Dropping raw coordinates eliminates both multicollinearity and the $\pm 180^\circ$ wrap-around discontinuity across the Pacific Ocean.
+    \item \textbf{Ocean Indicator (\texttt{is\_ocean})}: binary offshore flag derived from \texttt{global\_land\_mask}.
+    \item \textbf{Depth \& Interaction Terms}: $\texttt{log\_depth} = \ln(1 + \text{Depth})$ and $\texttt{mag\_depth\_ratio} = \text{Mag} / (1 + \texttt{log\_depth})$ to capture shallow high-magnitude seafloor displacement.
+\end{enumerate}
+All stateful transformations (\texttt{SimpleImputer(strategy="median")}, \texttt{StandardScaler}) are fitted strictly inside each training fold.
+
+\subsection{Chronological Validation and Cost-Sensitive Thresholding}
+To mirror real-world deployment and prevent temporal leakage, we use a chronological hold-out split at \texttt{SPLIT\_YEAR = 2012} (Figure~\ref{fig:temporal_split}):
+\begin{itemize}
+    \item \textbf{Training set (1950--2011)}: 1,903 earthquakes (81.2\%), 25.4\% tsunami rate.
+    \item \textbf{Temporal test set (2012--2020)}: 441 earthquakes (18.8\%), 22.2\% tsunami rate (98 tsunamis).
+\end{itemize}
+Model selection and hyperparameter tuning (\texttt{GridSearchCV}) are performed exclusively via 5-fold \texttt{StratifiedKFold} cross-validation on the training set optimizing \textbf{PR-AUC} (Average Precision). Because missed tsunamis (False Negatives) carry catastrophic human cost compared to false alarms, the decision threshold is tuned strictly on out-of-fold training CV probabilities to maximize the \textbf{$F_2$-score} (weighting Recall twice as heavily as Precision). Uncertainty on the temporal test set is quantified using 95\% percentile bootstrap confidence intervals (1,000 resamples).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.90\linewidth]{figures/tsunami_temporal_split.png}
+    \caption{Annual earthquake counts and tsunami events illustrating the chronological train/test split at 2012.}
+    \label{fig:temporal_split}
+\end{figure}
+
+\section{Baseline and AutoML v0.1 Results}
+
+Table~\ref{tab:v01_results} summarizes the cross-validation and temporal test performance of all v0.1 models (\texttt{src/compare\_models.py}), alongside comparative PR/ROC curves (Figure~\ref{fig:v01_pr_roc}) and calibration diagrams (Figure~\ref{fig:v01_calib}).
+
+\begin{table}[htbp]
+    \centering
+    \caption{AutoML v0.1 model comparison on 5-fold training CV (1950--2011) and chronological test set (2012--2020, $n=441$, 98 tsunamis) with 95\% bootstrap confidence intervals.}
+    \label{tab:v01_results}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{lccccccc}
+        \toprule
+        \textbf{Model} & \textbf{CV PR-AUC} & \textbf{CV Thresh.} & \textbf{Test PR-AUC [95\% CI]} & \textbf{Test $F_2$ [95\% CI]} & \textbf{Test Recall [95\% CI]} & \textbf{Brier} & \textbf{FN} \\
+        \midrule
+        Dummy (most frequent)        & $0.254 \pm 0.001$ & 0.50 & $0.222\;[0.184, 0.263]$ & $0.000\;[0.000, 0.000]$ & $0.000\;[0.000, 0.000]$ & 0.222 & 98 \\
+        LogisticRegression (bal.)    & $0.715 \pm 0.032$ & 0.35 & $0.893\;[0.841, 0.936]$ & $0.838\;[0.788, 0.878]$ & $0.959\;[0.914, 0.990]$ & 0.092 & 4 \\
+        SVM RBF (calibrated)         & $0.750 \pm 0.027$ & 0.10 & $0.858\;[0.788, 0.917]$ & $0.832\;[0.783, 0.870]$ & $0.959\;[0.914, 0.991]$ & 0.078 & 4 \\
+        RandomForest (tuned)         & $0.789 \pm 0.021$ & 0.23 & $0.879\;[0.826, 0.925]$ & $0.829\;[0.779, 0.868]$ & $\mathbf{0.969}\;[0.930, 1.000]$ & \textbf{0.077} & \textbf{3} \\
+        HistGradientBoosting (tuned) & $\mathbf{0.797 \pm 0.028}$ & 0.29 & $0.881\;[0.832, 0.925]$ & $0.823\;[0.770, 0.868]$ & $0.939\;[0.888, 0.980]$ & 0.086 & 6 \\
+        \bottomrule
+    \end{tabular}}
+\end{table}
+
+\subsection{Key Analytical Findings}
+\begin{itemize}
+    \item \textbf{Non-linear tree ensembles dominate on historical CV}: \texttt{HistGradientBoosting} ($0.797 \pm 0.028$) and \texttt{RandomForest} ($0.789 \pm 0.021$) outperform linear \texttt{LogisticRegression} ($0.715 \pm 0.032$) by $+0.074$ to $+0.082$ PR-AUC on 1950--2011 CV, capturing non-linear interactions between offshore location, magnitude, and depth.
+    \item \textbf{Strong temporal generalization \& overlapping CIs}: On the 2012--2020 test set, all four trained models achieve high PR-AUC ($0.858$--$0.893$) with overlapping 95\% bootstrap confidence intervals, and outperform 1950--2011 CV—likely reflecting improved post-2012 seismic sensor precision.
+    \item \textbf{Early-warning trade-off \& calibration}: With CV-optimized thresholds, \texttt{RandomForest} detects \textbf{95 out of 98 tsunamis} (96.9\% Recall, only 3 False Negatives) while achieving the lowest Brier score ($0.077$), indicating well-calibrated risk probabilities (Figure~\ref{fig:v01_calib}). Feature importance confirms domain physics: \texttt{Mag} (21.6\%) and \texttt{is\_ocean} (18.9\%) are the top two predictors.
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{figures/v01_pr_roc_curves.png}
+    \caption{Comparative Precision--Recall and ROC curves for AutoML v0.1 models on the 2012--2020 temporal test set.}
+    \label{fig:v01_pr_roc}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.65\linewidth]{figures/v01_calibration_curve.png}
+    \caption{Probability calibration (reliability) curves on the 2012--2020 temporal test set.}
+    \label{fig:v01_calib}
+\end{figure}
