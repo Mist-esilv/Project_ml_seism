@@ -11,25 +11,25 @@
 ## Répartition en 3 modules (1 propriétaire par étudiant)
 
 ### Membre 1 — Vivien : *Pipeline Anti-Leakage, AutoML v0.1 & Intégration*
-**Fichiers détenus** : `filter_earthquakes.py`, `src/eda_tsunami.py`, `src/baseline_tsunami.py`, `src/random_forest_tsunami.py`, `src/svm_tsunami.py`, `src/compare_models.py` (à créer)
+**Fichiers détenus** : `filter_earthquakes.py`, `src/eda_tsunami.py`, `src/baseline_tsunami.py`, `src/random_forest_tsunami.py`, `src/svm_tsunami.py`, `src/compare_models.py`, `report/sections_member1_vivien.tex`
 
-- [ ] **Compléter AutoML v0.1 (Tsunami)** :
-  - Ajouter `HistGradientBoostingClassifier` (ou `GradientBoostingClassifier`) dans un script dédié ou directement dans `src/compare_models.py`.
-  - Créer `src/compare_models.py` qui compare tous les modèles v0.1 sur le même split temporel et génère dans `report/figures/` :
-    - Courbes **Precision-Recall (PR)** et **ROC** comparatives.
-    - **Courbe de calibration** (reliability diagram).
-    - Tableau récapitulatif avec **intervalles de confiance à 95 %** (bootstrap sur le test `>= 2012`).
+- [x] **Compléter AutoML v0.1 (Tsunami)** :
+  - Ajouté `HistGradientBoostingClassifier` (tuné via GridSearchCV) dans `src/compare_models.py`.
+  - Créé `src/compare_models.py` qui compare tous les modèles v0.1 sur le même split temporel et génère dans `report/figures/` :
+    - Courbes **Precision-Recall (PR)** et **ROC** comparatives (`v01_pr_roc_curves.png`).
+    - **Courbe de calibration** (`v01_calibration_curve.png`).
+    - Tableau récapitulatif `report/v01_model_comparison.csv` avec **intervalles de confiance à 95 %** (bootstrap sur le test `>= 2012`).
 - [ ] **Git & Reproductibilité** :
-  - Fusionner les branches (`vivien/tsunami-baseline-rf` et les branches des coéquipiers) proprement sur `main`.
-  - Mettre à jour `requirements.txt` (versions figées) dès qu'une nouvelle librairie est ajoutée.
-- [ ] **Gouvernance IA (`ai_governance/`)** :
-  - Rédiger **2 entrées** dans `PROMPT_LOG.md` (ex. définition de la frontière anti-leakage + choix du split temporel et des métriques PR-AUC/F2).
-  - Rédiger **2 erreurs corrigées** dans `AI_AUDIT.md` (ex. colinéarité de `1.5 * Mag` & `Longitude` brute ±180°, `SVC(probability=True)` déprécié, seuil par défaut `0.5`).
-- [ ] **Rapport (EN / LaTeX)** : rédiger les sections *Dataset & EDA*, *Preprocessing & Leakage Guardrails*, *Baseline & AutoML v0.1 Results*.
+  - Fusionner les branches (`vivien/tsunami-baseline-rf` et les branches des coéquipiers) proprement sur `main` *(dès que Membres 2 & 3 poussent leurs modules)*.
+  - [x] `requirements.txt` à jour avec versions figées.
+- [x] **Gouvernance IA (`ai_governance/`)** :
+  - Rédigé **2 entrées** dans `PROMPT_LOG.md` (frontière anti-leakage + split temporel/tests statistiques ; feature engineering + AutoML v0.1 + IC 95 % bootstrap).
+  - Rédigé **2 erreurs corrigées** dans `AI_AUDIT.md` (colinéarité `1.5 * Mag` & `Longitude` ±180° + `is_ocean` ; seuil `0.5` + `SVC(probability=True)` déprécié + `requirements.txt`).
+  - Mis à jour `CONTRIBUTIONS.md` pour un groupe de 3.
+- [x] **Rapport (EN / LaTeX)** : rédigé les sections *Dataset & EDA*, *Preprocessing & Leakage Guardrails*, *Baseline & AutoML v0.1 Results* dans `report/sections_member1_vivien.tex`.
 - [ ] **[Ajout] Risques, failure modes & plan priorisé (Step 2, point 5)** : paragraphe explicite dans le rapport (risques : covariate shift temporel, qualité du catalogue avant 1970, seuil instable, fausses alertes).
 - [ ] **[Ajout] CV temporelle** : comparer `StratifiedKFold(shuffle=True)` à `TimeSeriesSplit` sur le train (< 2012) ou justifier le choix par écrit. Question quasi certaine à l'oral.
 - [ ] **[Ajout] Reproductibilité** : `README.md` avec l'ordre d'exécution des scripts ; inclure `Data/` dans le zip (les scripts le lisent) ; déplacer `filter_earthquakes.py` / `read_earthquakes.py` dans `src/` (ou les exclure) ; ne pas mettre `plan.md` ni `project_recap.txt` dans le zip.
-- [ ] *Note* : `HistGradientBoosting` et l'évaluation commune avec IC 95 % existent déjà dans `src/ensemble_tsunami.py` / `src/step3_utils.py` (Membre 2) : `compare_models.py` peut les réutiliser au lieu de les recoder.
 
 ---
 
@@ -51,9 +51,9 @@
     → *Fait : 8 tsunamis ratés par au moins un modèle (3 à 8 selon le modèle), dont 6 avec un épicentre côtier classé « terre » et 1 séisme profond (Fiji 2018, 563 km).*
 - [x] **[Ajout] Limites de la v0.1 (Step 3, point 1)** + **diagnostic d'overfitting** (écart PR-AUC train − CV pour chaque modèle) : dans `step3_member2.tex`.
 - [ ] **À finir par Benoit** :
-  - Envoyer le prompt contraint de l'itération 2 (déjà rédigé dans `PROMPT_LOG.md`, entrée M2-1) et coller le résumé de la réponse.
+  - Envoyer le prompt contraint de l'itération 2 (déjà rédigé dans `PROMPT_LOG.md`, entrée 3) et coller le résumé de la réponse.
   - Vérifier chaque référence de `references_member2.bib` sur Google Scholar.
-  - Committer, puis reporter le hash du commit dans `AI_AUDIT.md` (Flaws M2-1 et M2-2).
+  - Committer, puis reporter le hash du commit dans `AI_AUDIT.md` (Flaws 3 et 4).
   - Préparer l'oral : dérivée de la Focal Loss, rôle de γ/α, pourquoi un paired bootstrap, pourquoi Platt plutôt qu'isotonic, lecture d'un waterfall SHAP.
 - [x] **Gouvernance IA (`ai_governance/`)** :
   - Rédiger **1 à 2 entrées** dans `PROMPT_LOG.md` (modèle hors-cours / Focal Loss / SHAP).
@@ -80,7 +80,7 @@
   - Inclure la section de Benoit : `\input{sections/step3_member2}` + `references_member2.bib` (packages `booktabs`, `graphicx`, `amsmath`).
 - [ ] **[Ajout] Benchmark état de l'art (Step 2, point 4)** : 2–3 travaux publiés sur la prédiction de tsunami ou l'alerte précoce, avec leurs performances, comparés à nos scores. Uniquement des références **vérifiées** (une référence inventée compte comme faute majeure).
 - [ ] **[Ajout] Overfitting du Volet 2** : reporter RMSE train vs CV pour chaque régresseur (même logique que l'écart train − CV du Step 3).
-- [ ] **[Ajout] `CONTRIBUTIONS.md`** : le fichier actuel décrit 4 membres « TBD » avec d'autres modules. Le réécrire pour 3 membres, avec une phrase expliquant la répartition à 3 alors que les consignes prévoient 4 modules.
+- [ ] **`CONTRIBUTIONS.md`** : remplacer « Member 3 (TBD) » par ton nom (Vivien a déjà adapté le fichier à 3 membres).
 
 ---
 
