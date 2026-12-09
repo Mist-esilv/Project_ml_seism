@@ -110,6 +110,7 @@ To audit geographic generalization \cite{roberts2017}, we clustered epicenters v
 \centering
 \caption{Volet 2 (\texttt{MMI Int}): $R^2$ under spatially blocked \texttt{GroupKFold} vs.\ random 5-fold CV.}
 \label{tab:mmi-spatial}
+\resizebox{\linewidth}{!}{%
 \begin{tabular}{lcccc}
 \toprule
 \textbf{Model} & \textbf{Spatial $R^2$ ($k=5$)} & \textbf{Spatial $R^2$ ($k=8$)} & \textbf{Spatial $R^2$ ($k=12$)} & \textbf{Random-CV $R^2$} \\
@@ -119,7 +120,7 @@ Ridge             & $-0.013$ & $+0.060$ & $\mathbf{+0.083}$ & $+0.169$ \\
 Random Forest     & $-0.061$ & $-0.021$ & $-0.010$ & $\mathbf{+0.177}$ \\
 Gradient Boosting & $-0.164$ & $-0.002$ & $+0.024$ & $+0.175$ \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 % ==============================================================================

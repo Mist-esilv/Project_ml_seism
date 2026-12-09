@@ -27,6 +27,6 @@
 ## Checklist finale avant dépôt Moodle
 - [x] Zéro data leakage vérifié sur tous les scripts `src/`
 - [x] `ai_governance/` complet (3 membres, 5 prompts, 6 flaws)
-- [ ] Compiler `report/Report_Group_Studer_Gruel_Payet.tex` en PDF (ex. sur Overleaf → `report/Report_Group_Studer_Gruel_Payet.pdf`) et l'ajouter dans le `.zip`
+- [x] Rapport LaTeX compilé en PDF (`report/Report_Group_Studer_Gruel_Payet.pdf`) et inclus dans le `.zip`
 - [x] Archive Moodle générée (`Group_Studer_Gruel_Payet_DS_Project.zip`)
 - [ ] Préparer la soutenance orale individuelle (3 min / étudiant)
