@@ -1,0 +1,131 @@
+% =====================================================================
+% Step 3 -- Ensemble learning, out-of-course model, explainability
+% Author: Member 2 (Benoit). Include in the main report with
+%   \input{sections/step3_member2}
+% Requires: booktabs, graphicx, amsmath; bibliography: references_member2.bib
+% All numbers below are produced by src/ensemble_tsunami.py,
+% src/advanced_tsunami.py and src/explainability_tsunami.py
+% (CSV copies in report/results/).
+% =====================================================================
+
+\section{Step 3: Improving the AutoML Pipeline}
+
+\subsection{Limitations of version 0.1}
+\label{sec:v01-limits}
+
+Re-evaluating the v0.1 models under a single protocol (Section~\ref{sec:step3-protocol}) reveals four limitations that motivate Step~3:
+\begin{enumerate}
+  \item \textbf{Strong overfitting of tree ensembles.} The tuned Random Forest reaches an in-sample PR-AUC of $0.995$ but only $0.783$ out-of-fold: a generalisation gap of $+0.21$, against $+0.005$ for the logistic regression. Its trees memorise the training events.
+  \item \textbf{No model beats the linear baseline.} On the temporal test set, the logistic regression (PR-AUC $0.893$) is not significantly outperformed by the Random Forest ($-0.014$, 95\% CI $[-0.055, +0.026]$) nor by the calibrated SVM ($-0.034$, $[-0.088, +0.018]$).
+  \item \textbf{Poorly calibrated probabilities.} \texttt{class\_weight="balanced"} inflates the predicted tsunami probability: the logistic regression has a test Brier score of $0.092$ and its reliability curve lies well below the diagonal (Figure~\ref{fig:advanced-pr-cal}). A warning centre needs probabilities it can trust, not only a ranking.
+  \item \textbf{Many false alarms.} At the F2-optimal thresholds, precision stays around $0.53$--$0.56$: roughly one alert out of two is a false alarm.
+\end{enumerate}
+We also note that every model scores higher on the 2012--2020 test set than in cross-validation on 1950--2011 (e.g.\ $0.893$ vs.\ $0.714$ for the logistic regression). Modern catalogues are more homogeneous (better locations and magnitudes), and the test prevalence is lower ($22.2\%$ vs.\ $25.4\%$). Test scores must therefore not be read as an estimate of performance on older or future data without this caveat.
+
+\subsection{Evaluation protocol}
+\label{sec:step3-protocol}
+
+All Step~3 models use exactly the same protocol (\texttt{src/step3\_utils.py}):
+(i) every model is a scikit-learn \texttt{Pipeline} (feature engineering $\rightarrow$ median imputation $\rightarrow$ standardisation $\rightarrow$ model), so preprocessing statistics are only ever fitted on training folds;
+(ii) out-of-fold (OOF) probabilities are obtained on the training period ($<2012$) with the same stratified 5-fold CV as v0.1 (seed 42);
+(iii) the CV PR-AUC and the F2-optimal decision threshold are computed from these OOF probabilities only, so the test period ($\geq 2012$) is never used to make any choice;
+(iv) the model is refitted on the whole training period and evaluated once on the 441 test events;
+(v) 95\% confidence intervals come from a percentile bootstrap (1\,000 resamples of the test events), and model comparisons use a \emph{paired} bootstrap of the PR-AUC difference on identical resamples.
+We also report the in-sample training PR-AUC: the difference (train $-$ CV) is our overfitting diagnostic.
+
+\subsection{Ensemble learning (v0.2)}
+
+We combine four base learners: the logistic regression baseline, the tuned Random Forest and the tuned, sigmoid-calibrated RBF SVM from v0.1, plus a \texttt{HistGradientBoostingClassifier} (shallow trees with 15 leaves, learning rate $0.05$, $L_2=1$) as an advanced version of the tree models seen in class. The v0.1 hyperparameters were selected by grid search on the training period only and are reused unchanged.
+\begin{itemize}
+  \item \textbf{Soft voting} averages the four predicted probabilities.
+  \item \textbf{Calibrated soft voting} wraps the voting ensemble in \texttt{CalibratedClassifierCV} with Platt (sigmoid) scaling. We prefer sigmoid to isotonic calibration because each calibration fold holds only about 1\,500 events, which is little for a non-parametric isotonic fit \cite{niculescu2005predicting}.
+  \item \textbf{Stacking} \cite{wolpert1992stacked} trains a logistic-regression meta-learner on the base learners' \emph{internal} out-of-fold probabilities. The whole stack is itself evaluated inside the outer CV, so the meta-learner never sees predictions made on its own training labels (nested cross-validation).
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Temporal test set ($\geq 2012$, $n=441$, 98 tsunamis). Thresholds chosen on train OOF probabilities. Brackets: 95\% bootstrap CI. Gap = train PR-AUC $-$ CV PR-AUC.}
+\label{tab:step3-results}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccccccc}
+\toprule
+Model & Gap & CV PR-AUC & Test PR-AUC & Recall & Precision & F2 & Brier & FN/FP \\
+\midrule
+Dummy (majority) & $0.000$ & $0.254$ & $0.222$ & $0.000$ & -- & $0.000$ & $0.222$ & 98/0 \\
+LogReg (baseline) & $+0.005$ & $0.714$ & $0.893$ {\scriptsize[.841,.936]} & $0.959$ & $0.556$ & $0.838$ & $0.092$ & 4/75 \\
+Random Forest (v0.1) & $+0.212$ & $0.783$ & $0.879$ {\scriptsize[.826,.925]} & $0.969$ & $0.525$ & $0.829$ & $0.077$ & 3/86 \\
+SVM-RBF calibrated (v0.1) & $+0.046$ & $0.738$ & $0.858$ {\scriptsize[.788,.917]} & $0.959$ & $0.543$ & $0.832$ & $0.078$ & 4/79 \\
+HistGradBoosting (v0.2) & $+0.185$ & $0.788$ & $0.881$ {\scriptsize[.829,.925]} & $0.949$ & $0.567$ & $0.836$ & $0.075$ & 5/71 \\
+Soft Voting (v0.2) & $+0.157$ & $0.786$ & $0.906$ {\scriptsize[.861,.946]} & $0.969$ & $0.528$ & $0.830$ & $0.071$ & 3/85 \\
+Soft Voting + calib. (v0.2) & $+0.150$ & $0.784$ & $\mathbf{0.913}$ {\scriptsize[.871,.950]} & $0.939$ & $0.579$ & $0.835$ & $\mathbf{0.061}$ & 6/67 \\
+Stacking (v0.2) & $+0.191$ & $0.784$ & $0.900$ {\scriptsize[.856,.940]} & $0.939$ & $0.579$ & $0.835$ & $0.063$ & 6/67 \\
+XGB weighted CE, $\gamma=0$ (abl.) & $+0.104$ & $0.794$ & $0.898$ {\scriptsize[.852,.940]} & $0.939$ & $0.605$ & $\mathbf{0.846}$ & $0.080$ & 6/60 \\
+XGB Focal Loss (v0.3) & $+0.111$ & $\mathbf{0.797}$ & $0.900$ {\scriptsize[.855,.940]} & $0.918$ & $\mathbf{0.634}$ & $0.843$ & $0.090$ & 8/52 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{Findings.}
+Calibrated soft voting obtains the best test PR-AUC ($0.913$) and by far the best Brier score ($0.061$ vs.\ $0.092$ for the baseline). Its reliability curve is the closest to the diagonal (Figure~\ref{fig:advanced-pr-cal}). However, the paired bootstrap shows that \emph{none} of the PR-AUC gains over the logistic regression is statistically significant at the 5\% level (calibrated voting: $+0.020$, 95\% CI $[-0.009, +0.052]$). The honest conclusion is that ensembling mainly improves \emph{probability quality} and reduces false alarms (67 vs.\ 75). It does not clearly improve the ranking of events, which is limited by the information carried by four seismic parameters rather than by model capacity.
+
+\subsection{Out-of-course model (v0.3): gradient boosting with Focal Loss}
+
+\paragraph{Algorithm and motivation.}
+Focal Loss was introduced for dense object detection, where easy background examples vastly outnumber objects \cite{lin2017focal}:
+\begin{equation}
+  \mathrm{FL}(p_t) = -\alpha_t\,(1-p_t)^{\gamma}\,\log(p_t),
+  \qquad p_t = \begin{cases} p & y=1\\ 1-p & y=0\end{cases},\quad
+  \alpha_t = \begin{cases} \alpha & y=1\\ 1-\alpha & y=0\end{cases}.
+\end{equation}
+The modulating factor $(1-p_t)^\gamma$ down-weights well-classified events (small, deep or inland earthquakes), so that training focuses on hard, ambiguous ones (shallow M6.5--7.5 coastal events). With $\gamma=0$ it reduces to $\alpha$-weighted cross-entropy, which gives a clean ablation. Wang et al.\ \cite{wang2020imbalance} showed how to plug weighted and focal losses into gradient-boosted trees (XGBoost \cite{chen2016xgboost}) for binary imbalanced classification. Since XGBoost performs second-order (Newton) boosting, it needs the gradient and Hessian of the loss with respect to the raw margin $z$ ($p=\sigma(z)$). With $q=p_t$, $u=1-q$ and $s=\pm1$ for $y=1/0$:
+\begin{align}
+  g &= s\,\alpha_t\left[\gamma\,q\,u^{\gamma}\log q - u^{\gamma+1}\right],\\
+  h &= q\,u\,\alpha_t\left[\gamma\,u^{\gamma}\log q - \gamma^{2}\,q\,u^{\gamma-1}\log q + (2\gamma+1)\,u^{\gamma}\right].
+\end{align}
+We implemented these expressions as a custom XGBoost objective in a scikit-learn-compatible estimator (\texttt{FocalXGBClassifier}). Before training, they are checked against central finite differences (maximum relative error $3.9\times10^{-8}$). The Hessian can become slightly negative for some $(q,\gamma)$, so it is floored at $10^{-6}$ to keep Newton steps well defined.
+
+\paragraph{Tuning.}
+$\gamma\in\{0,1,2\}$, $\alpha\in\{0.25,0.5,0.75\}$ and tree depth $\in\{2,3,4\}$ were selected by 5-fold CV PR-AUC on the training period only (300 rounds, learning rate $0.05$, row and column subsampling $0.8$). The best configuration is $\gamma=1$, $\alpha=0.75$, depth $3$ (CV PR-AUC $0.805$). The best CV score per $\gamma$ is almost flat: $0.805$ ($\gamma=0$), $0.805$ ($\gamma=1$), $0.804$ ($\gamma=2$).
+
+\paragraph{Results and critique.}
+The focal-loss model has the best cross-validated PR-AUC of all models ($0.797$ OOF) and a much smaller overfitting gap ($+0.11$) than the Random Forest ($+0.21$). It also gives the highest test precision ($0.634$, 52 false alarms instead of 75). On the test set, though, it is not distinguishable from its own $\gamma=0$ ablation (paired $\Delta$PR-AUC $=+0.001$, 95\% CI $[-0.006,+0.010]$), nor from the baseline ($+0.007$, $[-0.030,+0.049]$). It also misses more tsunamis (8 vs.\ 4) because its CV-optimal threshold ($0.44$) transfers less well to the test period, and it is the least calibrated tree model (Brier $0.090$).
+
+Our interpretation is that Focal Loss was designed for extreme imbalance (about $1{:}1000$ in dense detection) dominated by trivially easy negatives. Our imbalance is moderate ($1{:}3$), and the difficult cases are not rare-but-learnable patterns: they are events whose label depends on information absent from the features (Section~\ref{sec:fn-analysis}). Re-weighting the loss cannot recover missing information. Operationally, we would therefore deploy the \textbf{calibrated soft-voting ensemble}: it has the best ranking, the best-calibrated probabilities, and a recall of $0.94$. The decision threshold should be set by the warning centre's own cost of a missed tsunami rather than by F2 alone.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\linewidth]{figures/advanced_pr_calibration.png}
+  \caption{Left: precision--recall curves on the temporal test set. Right: reliability diagram (10 quantile bins). Calibrated voting and stacking lie closest to the diagonal. The \texttt{class\_weight="balanced"} logistic regression systematically over-estimates the tsunami probability.}
+  \label{fig:advanced-pr-cal}
+\end{figure}
+
+\subsection{Explainability (SHAP) and error analysis}
+\label{sec:fn-analysis}
+
+\paragraph{Global explanation.}
+We computed exact TreeSHAP values \cite{lundberg2017unified,lundberg2020local} of the focal-loss XGBoost model on the test set, in log-odds units. Additivity was verified numerically: base value plus the sum of SHAP values reproduces the model margin to within $2\times10^{-6}$. The plots show unscaled feature values; trees are invariant to monotone rescaling, so the attributions are unchanged. Figure~\ref{fig:shap-summary} shows that magnitude (mean $|$SHAP$|=0.61$) and the sea/land flag ($0.56$) dominate, followed by the spherical coordinates ($0.34$, $0.32$), which encode the subduction-zone geography. Focal depth acts mostly as a veto: deep events (hundreds of km) receive large negative contributions, consistent with the physics, since deep ruptures do not displace the sea floor. SHAP describes what \emph{the model} relies on and must not be read causally.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.8\linewidth]{figures/shap_summary_focal_xgb.png}
+  \caption{SHAP summary of the focal-loss XGBoost on the 2012--2020 test events (colour = feature value).}
+  \label{fig:shap-summary}
+\end{figure}
+
+\paragraph{Missed tsunamis.}
+Eight of the 98 test tsunamis are missed by at least one of the four main models (logistic regression, Random Forest, calibrated voting, focal XGBoost); one is missed by all four (\texttt{report/results/false\_negatives.csv}). They fall into three groups:
+\begin{itemize}
+  \item \textbf{Deep-focus event} -- Fiji 2018, M8.2 at 563\,km depth. All models give $p\le0.23$. The waterfall plot (Figure~\ref{fig:shap-fn}) shows that depth alone contributes $-1.02$ log-odds. Deep earthquakes of this kind rarely generate more than a small sea-level signal, so for an alert system this is arguably an acceptable miss.
+  \item \textbf{Epicentre on land or right at the coast} -- Mexico 2013 (M6.0), New Zealand 2013 (M6.5), Greece 2015 (M6.5), Lombok 2018 (M6.9), Pakistan 2013 (M7.7) and Sulawesi 2018 (M7.5). Six of the eight have \texttt{is\_ocean}$=0$, whereas the median test tsunami is offshore. The binary land mask cannot tell an epicentre 5\,km inland from one 500\,km inland. Some of these tsunamis are also generated by secondary mechanisms that the four inputs cannot observe; the 2018 Sulawesi (Palu) tsunami, for instance, is widely attributed to a strike-slip rupture combined with submarine landslides inside Palu Bay.
+  \item \textbf{Intermediate depth} -- Kuril Islands 2013, M7.2 at 110\,km, offshore. It is caught by the logistic regression ($p=0.82$) but missed by the tree models, which learned a sharper depth cut-off.
+\end{itemize}
+These failure modes point to concrete feature improvements rather than to more model complexity: a continuous \emph{distance to coast} instead of the binary mask, the \emph{focal mechanism} (thrust vs.\ strike-slip, available from moment-tensor catalogues within minutes) and \emph{bathymetry} at the epicentre.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.48\linewidth]{figures/shap_waterfall_false_negative.png}\hfill
+  \includegraphics[width=0.48\linewidth]{figures/shap_waterfall_true_positive.png}
+  \caption{SHAP waterfall plots (log-odds). Left: the missed Fiji 2018 deep-focus event. Right: the most confidently detected test tsunami.}
+  \label{fig:shap-fn}
+\end{figure}
