@@ -1,0 +1,139 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{caption}
+
+\title{\textbf{Real-Time Seismic Early Warning:}\\
+Joint Feasibility Study of Tsunami Triggering Prediction and Felt Shaking Intensity (\texttt{MMI Int}) from Immediate Earthquake Parameters}
+\author{Vivien Gruel \and Beno\^it Payet \and Maximilien Studer \\
+\small ESILV -- Machine Learning Project (ML-2026)}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Within 1--2 minutes of a significant earthquake, seismic networks broadcast four immediate physical parameters: epicenter coordinates (\texttt{Latitude}, \texttt{Longitude}), \texttt{Focal Depth (km)}, and magnitude (\texttt{Mag}). Using the NOAA Significant Earthquake Database (2,344 modern instrumental events, 1950--2020) under a strict chronological split (train $<2012$, test $\geq 2012$) and zero-leakage preprocessing pipelines, we evaluate two operational early-warning tasks.
+In \textbf{Volet 1 (Tsunami Triggering)}, a calibrated soft-voting ensemble combining logistic regression, Random Forest, calibrated RBF SVM, and \texttt{HistGradientBoosting} achieves a temporal test PR-AUC of \textbf{0.913} (95\% CI $[0.871, 0.950]$), Brier score \textbf{0.061}, and \textbf{93.9\%} recall (with Random Forest reaching \textbf{96.9\%} recall, 3/98 missed tsunamis). An ablation of our out-of-course Focal-Loss XGBoost model shows no statistically significant PR-AUC gain over weighted cross-entropy ($\Delta=+0.001$, 95\% CI $[-0.006, +0.010]$).
+In \textbf{Volet 2 (Felt Shaking Intensity, \texttt{MMI Int})}, temporal test $R^2$ is negative for all regressors ($-0.377$ to $-0.431$) due to a pronounced post-2012 target shift ($7.29 \rightarrow 5.78$) and weak geographic generalization under spatial \texttt{GroupKFold} (max $R^2 = 0.083$), establishing that event-level \texttt{MMI Int} cannot be reliably deployed from source parameters alone.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+\section{Business Case and Project Scope}
+% ==============================================================================
+\subsection{Operational Context and Motivation}
+When a major earthquake strikes, tsunami warning centers (e.g., PTWC, NOAA) and civil protection agencies face a severe time constraint: coastal evacuation and emergency mobilization decisions must be taken within minutes, long before field damage surveys arrive. Only basic instrumental source parameters (\texttt{Latitude}, \texttt{Longitude}, \texttt{Focal Depth (km)}, and \texttt{Mag}) are available immediately.
+
+This project investigates two complementary early-warning questions under strict anti-leakage boundaries (excluding all post-event impact fields such as \texttt{Deaths}, \texttt{Injuries}, \texttt{Damage}, and \texttt{Houses Destroyed}):
+\begin{itemize}
+    \item \textbf{Volet 1 -- Coastal Alert (Tsunami Triggering, \texttt{Tsu})}: Binary classification with asymmetric decision costs, where a False Negative (missed tsunami) carries catastrophic human consequences compared to a False Positive (precautionary evacuation).
+    \item \textbf{Volet 2 -- Land Impact Diagnostic (Felt Shaking Intensity, \texttt{MMI Int})}: Continuous event-level regression ($n=822$ recorded events) assessing whether immediate source parameters suffice to estimate Modified Mercalli Intensity prior to field reports.
+\end{itemize}
+
+\subsection{Executive Summary of Findings}
+Our retrospective chronological evaluation ($<2012$ train vs.\ $\geq 2012$ test) yields two sharply contrasting verdicts:
+\begin{enumerate}
+    \item \textbf{Volet 1 (Tsunami) is technically viable as a decision-support filter}: Combining 3D spherical coordinates, an ocean/land mask, and calibrated ensemble learning achieves strong ranking (PR-AUC $0.913$), well-calibrated probabilities (Brier $0.061$), and high recall ($93.9\%$--$96.9\%$), though error analysis shows that binary land masks miss near-coastal and secondary landslide tsunamis.
+    \item \textbf{Volet 2 (\texttt{MMI Int}) is NOT deployable}: All four regressors yield negative temporal test $R^2$ ($-0.38$ to $-0.43$) and near-zero spatial \texttt{GroupKFold} $R^2$ ($\le 0.083$), demonstrating that site-level covariates (distance to population, local soil amplification, building vulnerability) are indispensable.
+\end{enumerate}
+
+% ==============================================================================
+% Member 1 (Vivien Gruel): Dataset, EDA, Preprocessing & AutoML v0.1
+% ==============================================================================
+\input{sections/member1_vivien}
+
+% ==============================================================================
+% Member 2 (Benoit Payet): Step 3 Ensembles, Focal-Loss XGBoost, SHAP & FN
+% ==============================================================================
+\input{sections/step3_member2}
+
+% ==============================================================================
+% Member 3 (Maximilien Studer): Volet 2 (MMI Int) & Spatial Robustness
+% ==============================================================================
+\section{Volet 2: Felt Intensity (\texttt{MMI Int}) Feasibility and Spatial Robustness}
+
+\subsection{Problem Formalization and Chronological Split}
+To test whether immediate seismic parameters can estimate event-level Modified Mercalli Intensity (\texttt{MMI Int}), we restrict the filtered dataset to the \textbf{822 earthquakes} with non-missing \texttt{MMI Int} (\texttt{src/mmi\_regression.py}). Consistent with Volet 1, only the four immediate predictors (\texttt{Latitude}, \texttt{Longitude}, \texttt{Focal Depth (km)}, \texttt{Mag}) are permitted; all post-event impact columns (\texttt{Deaths}, \texttt{Damage}) are excluded.
+
+We apply the same chronological split at 2012: \textbf{646 training events} ($<2012$, mean $\texttt{MMI Int} = 7.29$) and \textbf{176 test events} ($\geq 2012$, mean $\texttt{MMI Int} = 5.78$). Four regressors are compared: \texttt{DummyRegressor} (mean baseline), \texttt{Ridge} (with \texttt{StandardScaler} inside a pipeline), \texttt{RandomForestRegressor} \cite{breiman2001}, and \texttt{GradientBoostingRegressor} \cite{friedman2001}, evaluated via RMSE, MAE, and $R^2$.
+
+\subsection{Temporal Test Results and Residual Diagnostics}
+Table~\ref{tab:mmi-temporal} reports temporal test performance and formal residual diagnostics. Although all three trained models beat the Dummy baseline in RMSE and MAE, every model yields a \textbf{negative $R^2$} ($-0.377$ to $-0.431$) and systematically overestimates post-2012 intensity by $1.15$ to $1.51$ MMI units.
+
+Shapiro--Wilk tests \cite{shapiro1965} reject residual normality only for the Dummy baseline ($p < 0.001$) and do not reject normality for Ridge ($p=0.167$), Random Forest ($p=0.613$), or Gradient Boosting ($p=0.206$). Furthermore, formal Spearman rank tests between predicted values and $|$residuals$|$ show no statistically significant heteroscedasticity ($p = 0.142$, $0.227$, and $0.124$ respectively). Thus, the primary failure mode is \textbf{systematic temporal bias}, not residual skewness or variance instability (Figures~\ref{fig:mmi-res1}--\ref{fig:mmi-res2}).
+
+\begin{table}[htbp]
+\centering
+\caption{Volet 2 (\texttt{MMI Int}): temporal test metrics ($\geq 2012$, $n=176$) and formal residual diagnostics.}
+\label{tab:mmi-temporal}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Model} & \textbf{RMSE} & \textbf{MAE} & \textbf{$R^2$ (Test)} & \textbf{Bias} & \textbf{Shapiro $p$} & \textbf{Spearman $\rho$} & \textbf{Spearman $p$} \\
+\midrule
+Dummy (mean)       & 2.334 & 1.924 & $-0.712$ & $-1.51$ & $<0.001$ & --      & --    \\
+Ridge              & \textbf{2.093} & \textbf{1.677} & $\mathbf{-0.377}$ & $-1.27$ & $0.167$  & $-0.11$ & $0.142$ \\
+Random Forest      & 2.134 & 1.749 & $-0.431$ & $-1.15$ & $0.613$  & $+0.09$ & $0.227$ \\
+Gradient Boosting  & 2.106 & 1.723 & $-0.394$ & $-1.15$ & $0.206$  & $+0.12$ & $0.124$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.48\textwidth]{figures/residuals_Dummy.png}\hfill
+\includegraphics[width=.48\textwidth]{figures/residuals_Ridge.png}
+\caption{Residual histograms and residuals-vs-predictions plots for Dummy (left) and Ridge (right).}
+\label{fig:mmi-res1}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.48\textwidth]{figures/residuals_RandomForest.png}\hfill
+\includegraphics[width=.48\textwidth]{figures/residuals_GradientBoosting.png}
+\caption{Residual histograms and residuals-vs-predictions plots for Random Forest (left) and Gradient Boosting (right).}
+\label{fig:mmi-res2}
+\end{figure}
+
+\subsection{Temporal Shift and Spatial Robustness}
+The negative temporal $R^2$ reflects a genuine target distribution shift: at equal magnitude, post-2012 events record roughly $1.0$--$1.6$ lower MMI units than pre-2012 events (a possible change in reporting thresholds or instrumentation, though unverified). Under random 5-fold CV, models achieve modest positive $R^2$ ($0.169$--$0.177$).
+
+To audit geographic generalization \cite{roberts2017}, we clustered epicenters via KMeans on $(\texttt{Latitude}, \texttt{Longitude})$ into $k \in \{5, 8, 12\}$ spatial blocks and ran 5-fold \texttt{GroupKFold} so no geographic cluster spans train and validation folds (Table~\ref{tab:mmi-spatial}). Spatial $R^2$ collapses near zero or negative across all $k$ (maximum $0.083$ for Ridge at $k=12$), confirming that random CV substantially overstates generalization to unseen regions.
+
+\begin{table}[htbp]
+\centering
+\caption{Volet 2 (\texttt{MMI Int}): $R^2$ under spatially blocked \texttt{GroupKFold} vs.\ random 5-fold CV.}
+\label{tab:mmi-spatial}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Model} & \textbf{Spatial $R^2$ ($k=5$)} & \textbf{Spatial $R^2$ ($k=8$)} & \textbf{Spatial $R^2$ ($k=12$)} & \textbf{Random-CV $R^2$} \\
+\midrule
+Dummy             & $-0.050$ & $-0.065$ & $-0.068$ & $-0.009$ \\
+Ridge             & $-0.013$ & $+0.060$ & $\mathbf{+0.083}$ & $+0.169$ \\
+Random Forest     & $-0.061$ & $-0.021$ & $-0.010$ & $\mathbf{+0.177}$ \\
+Gradient Boosting & $-0.164$ & $-0.002$ & $+0.024$ & $+0.175$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Discussion, Limitations, and Conclusion}
+% ==============================================================================
+Across both tasks, enforcing strict chronological validation, zero post-event feature leakage, and formal statistical auditing \cite{ruta2025,pedregosa2011} revealed clear boundaries between what immediate seismic parameters can and cannot support:
+\begin{itemize}
+    \item \textbf{Tsunami Early Warning (Volet 1)} achieves high operational potential: our recommended \textbf{calibrated Soft Voting ensemble} delivers PR-AUC $0.913$ ($95\%$ CI $[0.871, 0.950]$), Brier score $0.061$, and $93.9\%$ recall on unseen post-2012 events. Our ablation proved that Focal Loss does not significantly outperform weighted cross-entropy under moderate $1{:}3$ imbalance, and SHAP error analysis showed that remaining misses stem from missing physical covariates (continuous distance to coast, focal mechanism, bathymetry) rather than model capacity.
+    \item \textbf{Felt Shaking Intensity (Volet 2)} serves as an honest negative feasibility diagnostic: event-level \texttt{MMI Int} exhibits severe post-2012 target drift and geographic covariate shift, making it \textbf{unsuitable for operational decisions} without site-specific predictors (distance to affected cities, local soil amplification, and building codes).
+\end{itemize}
+
+All code, pinned dependencies (\texttt{requirements.txt}), deterministic seeds (\texttt{RANDOM\_STATE=42}), and AI governance artifacts (\texttt{ai\_governance/}) are provided for full reproducibility.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
